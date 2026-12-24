@@ -21,8 +21,8 @@ endif
 export BUILD_VERSION
 
 # ElNino is vendored under third_party/elnino and cached whole via AppCache.
-# The local, patched elfldr.elf replaces ElNino's own copy so the browser POST
-# handoff to Payload Manager works.
+# The bundled elfldr.elf is the byte-verified v0.1 loader with /__wkal_handoff.
+# Do not overwrite it with the upstream raw-ELF-only TCP build.
 STAGE := frontend/dist
 REGISTRY := include/file_registry.h include/file_registry.c
 ICONS := assets/icon0.png assets/icon.ico
@@ -45,6 +45,8 @@ print-version:
 
 test:
 	node tools/test_installer.js
+	node tools/test_payload_handoff.js
+	python3 tools/verify_installer_payloads.py --source-only
 
 # Run on Linux or in the SDK container; PS5 services are stubbed.
 test-native:
@@ -68,17 +70,8 @@ regen-icons:
 $(INSTALLER_LOGO): assets/icon.svg
 	cp $< $@
 
-# Build the local elfldr variant used by the landing page. It accepts a simple
-# browser POST on port 9021, so the manual Payload Manager button can hand off
-# the cached ELF without loading ElNino or invoking the jailbreak chain.
-build-patched-elfldr: third_party/ps5-elfldr/elfldr-ps5.elf
-	@mkdir -p build/deps
-	cp third_party/ps5-elfldr/elfldr-ps5.elf build/deps/elfldr.elf
-
-third_party/ps5-elfldr/elfldr-ps5.elf:
-	$(MAKE) -C third_party/ps5-elfldr PS5_PAYLOAD_SDK=$(SDK)
-
-registry: version build-patched-elfldr $(INSTALLER_LOGO)
+# Preserve the pinned v0.1-compatible elfldr and bundled Payload Manager bytes.
+registry: version $(INSTALLER_LOGO)
 	rm -rf $(STAGE)
 	@mkdir -p $(STAGE)/app
 	@test -f $(ELNINO_DIR)/index.html || (echo "Missing ElNino mirror: $(ELNINO_DIR)" >&2; exit 1)
@@ -86,8 +79,6 @@ registry: version build-patched-elfldr $(INSTALLER_LOGO)
 	cp frontend/pointer/index.html $(STAGE)/app/index.html
 	@mkdir -p $(STAGE)/elnino
 	cp -R $(ELNINO_DIR)/. $(STAGE)/elnino/
-	# ElNino's listener must understand the browser POST handoff as well.
-	cp build/deps/elfldr.elf $(STAGE)/elnino/elfldr.elf
 	@echo "$(BUILD_VERSION)" > $(STAGE)/VERSION
 	$(PYTHON) tools/gen_file_registry.py $(STAGE) $(word 1,$(REGISTRY)) $(word 2,$(REGISTRY))
 
@@ -102,4 +93,4 @@ clean:
 	rm -rf $(STAGE) build
 	rm -f $(ELF) $(REGISTRY) include/wkali_version.h
 
-.PHONY: all version print-version test test-native icons regen-icons build-patched-elfldr registry dev clean
+.PHONY: all version print-version test test-native icons regen-icons registry dev clean

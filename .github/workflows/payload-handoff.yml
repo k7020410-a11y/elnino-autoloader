@@ -1,0 +1,50 @@
+name: Payload handoff verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/payload-handoff.yml'
+      - '.github/workflows/pre-release.yml'
+      - 'Makefile'
+      - 'build_release.sh'
+      - 'README.md'
+      - 'third_party/elnino/**'
+      - 'tools/test_installer.js'
+      - 'tools/test_payload_handoff.js'
+      - 'tools/verify_installer_payloads.py'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Verify JavaScript and source assets
+        run: |
+          node --check third_party/elnino/src/main.js
+          node --check third_party/elnino/src/post-jailbreak.js
+          make test
+
+      - name: Build installer
+        run: |
+          chmod +x build_release.sh
+          ./build_release.sh
+
+      - name: Verify embedded payloads byte-for-byte
+        run: python3 tools/verify_installer_payloads.py --built-installer

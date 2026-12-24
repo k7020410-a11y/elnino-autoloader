@@ -27,6 +27,7 @@ window.onunhandledrejection = function (event) {
 
 //#region Loader
 const LOAD_TIMEOUT_MS = 15000;
+const auto_load_payload_manager = new URLSearchParams(window.location.search).get('auto') === 'pldmgr';
 const CACHE_TAG = '';
 
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
@@ -137,26 +138,12 @@ async function main() {
   show_success();
   logger.info(`pid = ${result.verdict}`);
 
-  // Chain is done and elfldr is up on 127.0.0.1:9021. Auto-load the Payload
-  // Manager the same way the working button does: a TOP-LEVEL NAVIGATION to
-  // elfldr's ?uri endpoint (NOT XHR -- a navigation to http://127.0.0.1 is not
-  // mixed-content-blocked, so this works from https/GitHub too). elfldr
-  // downloads + spawns pldmgr itself. We wait a moment so elfldr has bound 9021.
-  try {
-    // NOTE: must be an UNCOMPRESSED host. GitHub Pages (and many CDNs) gzip
-    // this .elf (Content-Encoding: gzip), which elfldr's sceHttp fetch cannot
-    // handle -- it mallocs Content-Length (the COMPRESSED size) and reads gzip
-    // bytes, so the ELF is corrupt/truncated. raw.githubusercontent.com serves
-    // it raw: application/octet-stream, real Content-Length, no gzip, 200 direct
-    // (no redirect). Change the owner/repo/branch here if you fork or rename.
-    const pmUrl = 'https://raw.githubusercontent.com/BreadJS/elnino/main/payloads/pldmgr_v0.6.6.elf';
-    const dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(pmUrl);
-    logger.info('');
-    logger.info('=== Jailbreak complete — loading PS5 Payload Manager v0.6.6 now… ===');
-    logger.info(`via elfldr: ${dest}`);
-    setTimeout(() => { try { window.location.href = dest; } catch (e) {} }, 3000);
-  } catch (e) {
-    logger.error(`pldmgr autoload: ${(e && e.message) || e}`);
+  // Match the working ElNino Autoloader v0.1 flow: the homescreen launcher
+  // passes ?auto=pldmgr, and the handoff runs only after a successful chain.
+  if (auto_load_payload_manager) {
+    await load_script('src/post-jailbreak.js');
+    logger.info('Loading bundled Payload Manager through the v0.1 HTTP POST handoff...');
+    await post_jailbreak_handoff();
   }
 }
 //#endregion

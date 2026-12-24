@@ -40,13 +40,17 @@ There are two ways to configure payloads:
 
 ### 🟢 Option 1: Payload Manager
 
-If no `autoload.txt` config is found, open **[Payload Manager](https://github.com/itsPLK/ps5-payload-manager)** manually from the landing page or load it through your normal ELF loader.
+When launched from the homescreen with `?auto=pldmgr`, Payload Manager is handed off automatically after a successful jailbreak. You can also open **[Payload Manager](https://github.com/itsPLK/ps5-payload-manager)** manually from the landing page or load it through your normal ELF loader.
 
-The homescreen shortcut opens a landing page with a button that starts the
-cached ElNino chain. On success, the success banner counts down 3-2-1 before
-automatically handing off to Payload Manager. If the chain fails instead, a
-"Back to start" button on the error banner takes you back to the landing page
-to retry (after restarting the PS5, if the failure happened mid-chain).
+The homescreen shortcut starts the cached ElNino chain with `?auto=pldmgr`.
+After the chain succeeds, the browser waits **500 ms** and POSTs the locally
+cached `pldmgr-ng_v0.7.8.elf` to `http://127.0.0.1:9021/__wkal_handoff`, matching
+the known-working ElNino Autoloader v0.1 protocol. The bundled `elfldr` is the
+v0.1-compatible binary (SHA-256
+`504d6d572bd2d84e57464ffb81a4d6cbedbdafbcd0a0126654874ed23fe24bd3`); the build
+preserves it instead of overwriting it with the upstream raw-TCP loader. Both
+files are cached for offline use. If the chain fails, a "Back to start" button
+on the error banner returns to the landing page.
 
 > **Note:** Payload Manager also has its own built-in autoload feature, which lets you configure payloads to load automatically on startup, all managed through its web UI. This is separate from the `autoload.txt` mechanism described below.
 
@@ -65,7 +69,7 @@ For a fixed, automated payload chain, you can configure payloads manually:
   - Root of a USB drive
   - Internal drive: `/data/ps5_autoloader`
 
-> **Note:** When an `autoload.txt` config is found, Payload Manager is **not** launched automatically. If you also want Payload Manager available, place `pldmgr.elf` in your `ps5_autoloader` directory and add it to `autoload.txt`.
+> **Note:** Payload Manager’s built-in autoload and this project’s optional `autoload.txt` are separate configuration mechanisms. The `?auto=pldmgr` launcher flow hands off to Payload Manager after the jailbreak succeeds.
 
 ## Additional Info
 
@@ -80,7 +84,7 @@ The latest installer payload will re-create the homescreen app and refresh the c
 <Details>
 <Summary><i>How to use a custom ELF Loader?</i></Summary>
 
-The autoloader uses a custom version of **elfldr** that only accepts connections from the PS5 itself (localhost). This improves security by preventing unauthorized devices on your network from sending payloads to your console.
+The autoloader bundles the byte-verified v0.1 **elfldr** binary. The browser handoff targets its loopback HTTP POST endpoint at `127.0.0.1:9021/__wkal_handoff`; the build must not replace this binary with the upstream raw-ELF-only TCP loader.
 
 If you want to use a "normal" ELF Loader that allows sending payloads from any device, you can simply load it through **Payload Manager**.
 
@@ -108,8 +112,10 @@ If you want to create or test your own WebKit payloads, check out [ps5-webkit-re
 
 Build the release artifact with `./build_release.sh` (Docker required). [ElNino](https://github.com/BreadJS/elnino)
 is vendored under `third_party/elnino` and mirrored into AppCache as-is; this
-project does not maintain its own kernel exploit.
-Run `make test` for the local checks and `make dev` for a local preview.
+project does not maintain its own kernel exploit. `make test` verifies the handoff
+protocol and pinned asset hashes; `tools/verify_installer_payloads.py` also
+extracts both assets from a completed installer ELF and compares every byte.
+Run `make dev` for a local preview.
 
 `assets/icon0.png` and `assets/icon.ico` are committed, not generated at build
 time (the Docker SDK image has no Pillow). After changing

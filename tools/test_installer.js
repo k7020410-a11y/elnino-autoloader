@@ -298,10 +298,26 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   assert.equal(pDeskUnsupported.target(), undefined, '?fw=2.50 desktop must not redirect');
   assert.match(pDeskUnsupported.nodes.status.textContent, /Unsupported/);
 
-  // 11. ElNino's own main.js gates the Payload Manager handoff on an explicit
-  // landing-page request (?auto=pldmgr), never running it unconditionally.
+  // 11. v0.1-compatible local POST handoff is gated on successful chain + launcher query.
   const elninoMain = fs.readFileSync('third_party/elnino/src/main.js', 'utf8');
-  assert(elninoMain.includes('pldmgr'), 'main.js must reference payload manager loading');
+  const successGuard = elninoMain.indexOf('if (!result.ok) {');
+  const payloadHandoff = elninoMain.indexOf('await post_jailbreak_handoff();');
+  assert(successGuard >= 0 && payloadHandoff > successGuard,
+    'main.js must put handoff after the successful-chain guard');
+  assert(elninoMain.includes("new URLSearchParams(window.location.search).get('auto') === 'pldmgr'"));
+  assert(elninoMain.includes('if (auto_load_payload_manager) {'));
+  assert(elninoMain.includes("load_script('src/post-jailbreak.js')"));
+
+  const postJailbreak = fs.readFileSync('third_party/elnino/src/post-jailbreak.js', 'utf8');
+  assert(postJailbreak.includes("const PLDMGR_ELF = 'pldmgr-ng_v0.7.8.elf';"));
+  assert(postJailbreak.includes('const ELFLDR_START_DELAY_MS = 500;'));
+  assert(postJailbreak.includes("http://127.0.0.1:9021/__wkal_handoff"));
+  assert(postJailbreak.includes("method: 'POST'"));
+  assert(postJailbreak.includes("'Content-Type': 'text/plain'"));
+  assert(postJailbreak.includes('new Uint8Array(await response.arrayBuffer())'));
+  assert(postJailbreak.includes('const ELFLDR_RETRIES = 50;'));
+  assert(postJailbreak.includes('const ELFLDR_RETRY_MS = 200;'));
+  assert(!postJailbreak.includes('native_syscall'), 'do not use the incompatible raw-TCP handoff');
 
   // 12. The server holds no selection state and gates the manifest per request.
   const httpServer = fs.readFileSync('src/http_server.c', 'utf8');

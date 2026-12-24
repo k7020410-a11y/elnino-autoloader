@@ -32,6 +32,14 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
+      - name: Verify JavaScript and bundled payloads
+        run: |
+          node --check third_party/elnino/src/main.js
+          node --check third_party/elnino/src/post-jailbreak.js
+          node tools/test_installer.js
+          node tools/test_payload_handoff.js
+          python3 tools/verify_installer_payloads.py --source-only
+
       - name: Extract Version
         id: version
         run: |
@@ -63,6 +71,9 @@ jobs:
         run: |
           chmod +x build_release.sh
           ./build_release.sh
+
+      - name: Verify embedded payloads byte-for-byte
+        run: python3 tools/verify_installer_payloads.py --built-installer
 
       - name: Upload ELF and Icon Artifacts
         uses: actions/upload-artifact@v4
