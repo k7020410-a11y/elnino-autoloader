@@ -68,9 +68,8 @@ regen-icons:
 $(INSTALLER_LOGO): assets/icon.svg
 	cp $< $@
 
-# Build the local elfldr variant used by the landing page. It accepts a simple
-# browser POST on port 9021, so the manual Payload Manager button can hand off
-# the cached ELF without loading ElNino or invoking the jailbreak chain.
+# Build the local elfldr daemon used by ElNino. It accepts raw ELF bytes over
+# TCP; post-jailbreak.js streams the cached payload to it after chain success.
 build-patched-elfldr: third_party/ps5-elfldr/elfldr-ps5.elf
 	@mkdir -p build/deps
 	cp third_party/ps5-elfldr/elfldr-ps5.elf build/deps/elfldr.elf

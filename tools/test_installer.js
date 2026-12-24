@@ -298,12 +298,26 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   assert.equal(pDeskUnsupported.target(), undefined, '?fw=2.50 desktop must not redirect');
   assert.match(pDeskUnsupported.nodes.status.textContent, /Unsupported/);
 
-  // 11. ElNino's own main.js gates the Payload Manager handoff on an explicit
-  // landing-page request (?auto=pldmgr), never running it unconditionally.
+  // 11. ElNino sends the bundled Payload Manager only after a successful chain,
+  // and does so on every success without a query-string switch or countdown.
   const elninoMain = fs.readFileSync('third_party/elnino/src/main.js', 'utf8');
-  assert(elninoMain.includes('auto_load_payload_manager'), 'main.js must gate the handoff on ?auto=pldmgr');
+  const successGuard = elninoMain.indexOf('if (!result.ok) {');
+  const payloadHandoff = elninoMain.indexOf('await post_jailbreak_handoff();');
+  assert(successGuard >= 0 && payloadHandoff > successGuard,
+    'main.js must put the payload handoff after the successful-chain guard');
+  assert(!elninoMain.includes('auto_load_payload_manager'), 'main.js must not require ?auto=pldmgr');
+  assert(!elninoMain.includes('show_handoff_countdown'), 'main.js must not delay the payload handoff');
   assert(elninoMain.includes("load_script('src/post-jailbreak.js')"));
   assert(elninoMain.includes('await post_jailbreak_handoff();'));
+
+  const postJailbreak = fs.readFileSync('third_party/elnino/src/post-jailbreak.js', 'utf8');
+  assert(postJailbreak.includes("const PLDMGR_ELF = 'pldmgr-ng_v0.7.8.elf';"));
+  assert(postJailbreak.includes('fetch(PLDMGR_ELF)'), 'payload bytes must come from the bundled local ELF');
+  assert(postJailbreak.includes('const ELFLDR_PORT = 9021;'));
+  assert(postJailbreak.includes('native_syscall(SYSCALL.write, [fd, data + sent, length - sent])'),
+    'payload must be streamed as raw ELF bytes to elfldr');
+  assert(!postJailbreak.includes('__wkal_handoff'), 'unsupported HTTP handoff must not be used');
+  assert(!postJailbreak.includes('ELFLDR_START_DELAY_MS'), 'post-jailbreak must not wait before handoff');
 
   // 12. The server holds no selection state and gates the manifest per request.
   const httpServer = fs.readFileSync('src/http_server.c', 'utf8');
