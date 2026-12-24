@@ -32,6 +32,13 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
+      - name: Verify JavaScript and payload handoff
+        run: |
+          node --check third_party/elnino/src/main.js
+          node --check third_party/elnino/src/post-jailbreak.js
+          node tools/test_installer.js
+          node tools/test_payload_handoff.js
+
       - name: Extract Version
         id: version
         run: |

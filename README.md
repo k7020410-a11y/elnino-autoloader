@@ -43,13 +43,14 @@ There are two ways to configure payloads:
 If no `autoload.txt` config is found, open **[Payload Manager](https://github.com/itsPLK/ps5-payload-manager)** manually from the landing page or load it through your normal ELF loader.
 
 The homescreen shortcut opens a landing page with a button that starts the
-cached ElNino chain. After every successful chain, the installer immediately
-streams its bundled `pldmgr-ng_v0.7.8.elf` to the local `elfldr` over loopback
-TCP. The ELF is in the offline AppCache, so no Internet access is needed while
-running the jailbreak after the installer has populated the cache. If the chain
-fails instead, a "Back to start" button on the error banner takes you back to
-the landing page to retry (after restarting the PS5, if the failure happened
-mid-chain).
+cached ElNino chain. After every successful chain, the installer waits six
+seconds for the exploit to settle, then streams its bundled
+`pldmgr-ng_v0.7.8.elf` to the local `elfldr` over loopback TCP in small chunks,
+avoiding a full-file JavaScript buffer. The ELF is in the offline AppCache, so
+no Internet access is needed while running the jailbreak after the installer
+has populated the cache. If the chain fails instead, a "Back to start" button
+on the error banner takes you back to the landing page to retry (after
+restarting the PS5, if the failure happened mid-chain).
 
 > **Note:** Payload Manager also has its own built-in autoload feature, which lets you configure payloads to load automatically on startup, all managed through its web UI. This is separate from the `autoload.txt` mechanism described below.
 

@@ -299,7 +299,7 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   assert.match(pDeskUnsupported.nodes.status.textContent, /Unsupported/);
 
   // 11. ElNino sends the bundled Payload Manager only after a successful chain,
-  // and does so on every success without a query-string switch or countdown.
+  // waits six seconds internally, and streams it without a query-string switch.
   const elninoMain = fs.readFileSync('third_party/elnino/src/main.js', 'utf8');
   const successGuard = elninoMain.indexOf('if (!result.ok) {');
   const payloadHandoff = elninoMain.indexOf('await post_jailbreak_handoff();');
@@ -313,11 +313,16 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
   const postJailbreak = fs.readFileSync('third_party/elnino/src/post-jailbreak.js', 'utf8');
   assert(postJailbreak.includes("const PLDMGR_ELF = 'pldmgr-ng_v0.7.8.elf';"));
   assert(postJailbreak.includes('fetch(PLDMGR_ELF)'), 'payload bytes must come from the bundled local ELF');
+  assert(postJailbreak.includes('const POST_JAILBREAK_DELAY_MS = 6000;'), 'handoff must wait six seconds');
+  assert(postJailbreak.includes('await sleep_ms(POST_JAILBREAK_DELAY_MS);'));
+  assert(postJailbreak.includes('response.body.getReader()'), 'payload must be read as a stream');
+  assert(!postJailbreak.includes('response.arrayBuffer()'), 'payload must not be buffered in full');
+  assert(postJailbreak.includes('await reader.read()'), 'payload stream must be consumed incrementally');
   assert(postJailbreak.includes('const ELFLDR_PORT = 9021;'));
   assert(postJailbreak.includes('native_syscall(SYSCALL.write, [fd, data + sent, length - sent])'),
     'payload must be streamed as raw ELF bytes to elfldr');
   assert(!postJailbreak.includes('__wkal_handoff'), 'unsupported HTTP handoff must not be used');
-  assert(!postJailbreak.includes('ELFLDR_START_DELAY_MS'), 'post-jailbreak must not wait before handoff');
+  assert(!postJailbreak.includes('show_handoff_countdown'), 'the UI must not show a countdown');
 
   // 12. The server holds no selection state and gates the manifest per request.
   const httpServer = fs.readFileSync('src/http_server.c', 'utf8');
