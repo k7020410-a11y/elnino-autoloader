@@ -28,6 +28,7 @@ window.onunhandledrejection = function (event) {
 //#region Loader
 const LOAD_TIMEOUT_MS = 15000;
 const PAYLOAD_MANAGER_URL = 'http://127.0.0.1:8084/';
+const auto_load_payload_manager = new URLSearchParams(window.location.search).get('auto') === 'pldmgr';
 
 async function payload_manager_is_running() {
   try {
@@ -86,10 +87,6 @@ async function main() {
     show_already_jailbroken();
     return;
   }
-  // Keep the legacy native preflight handoff disabled. The cached browser
-  // handoff below runs only after the exploit returns success.
-  window.__ELNINO_LOAD_PAYLOAD_MANAGER = false;
-
   version.init();
 
   await load_script('src/firmware/supported.js');
@@ -148,10 +145,13 @@ async function main() {
   show_success();
   logger.info(`pid = ${result.verdict}`);
 
-  // Every successful jailbreak sends the bundled ELF to elfldr immediately.
-  await load_script('src/post-jailbreak.js');
-  logger.info('Loading Payload Manager through the local elfldr handoff...');
-  await post_jailbreak_handoff();
+  // Match v0.1: only the launcher URL with ?auto=pldmgr starts the cached
+  // Payload Manager handoff, and only after the jailbreak chain succeeds.
+  if (auto_load_payload_manager) {
+    await load_script('src/post-jailbreak.js');
+    logger.info('Loading Payload Manager through the v0.1 HTTP POST handoff...');
+    await post_jailbreak_handoff();
+  }
 }
 //#endregion
 

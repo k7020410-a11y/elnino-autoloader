@@ -40,17 +40,18 @@ There are two ways to configure payloads:
 
 ### 🟢 Option 1: Payload Manager
 
-If no `autoload.txt` config is found, open **[Payload Manager](https://github.com/itsPLK/ps5-payload-manager)** manually from the landing page or load it through your normal ELF loader.
+When launched from the homescreen, the `?auto=pldmgr` URL starts Payload Manager automatically after a successful jailbreak. You can also open **[Payload Manager](https://github.com/itsPLK/ps5-payload-manager)** manually from the landing page or load it through your normal ELF loader.
 
-The homescreen shortcut opens a landing page with a button that starts the
-cached ElNino chain. After every successful chain, the installer waits six
-seconds for the exploit to settle, then streams its bundled
-`pldmgr-ng_v0.7.8.elf` to the local `elfldr` over loopback TCP in small chunks,
-avoiding a full-file JavaScript buffer. The ELF is in the offline AppCache, so
-no Internet access is needed while running the jailbreak after the installer
-has populated the cache. If the chain fails instead, a "Back to start" button
-on the error banner takes you back to the landing page to retry (after
-restarting the PS5, if the failure happened mid-chain).
+The homescreen shortcut opens the cached ElNino chain with `?auto=pldmgr`. After
+the chain succeeds, the browser waits **500 ms**, then sends the cached
+`pldmgr-ng_v0.7.8.elf` to `http://127.0.0.1:9021/__wkal_handoff` using the same
+HTTP POST protocol as the confirmed-working v0.1 release. The loader binary is
+the exact v0.1 copy (SHA-256
+`504d6d572bd2d84e57464ffb81a4d6cbedbdafbcd0a0126654874ed23fe24bd3`); the build
+intentionally does not replace it with the upstream raw-TCP-only loader. Both
+ELFs are cached offline by the installer. If the chain fails, a "Back to start"
+button on the error banner takes you back to the landing page to retry (after
+restarting the PS5 if the failure happened mid-chain).
 
 > **Note:** Payload Manager also has its own built-in autoload feature, which lets you configure payloads to load automatically on startup, all managed through its web UI. This is separate from the `autoload.txt` mechanism described below.
 
@@ -69,7 +70,7 @@ For a fixed, automated payload chain, you can configure payloads manually:
   - Root of a USB drive
   - Internal drive: `/data/ps5_autoloader`
 
-> **Note:** When an `autoload.txt` config is found, Payload Manager is **not** launched automatically. If you also want Payload Manager available, place `pldmgr.elf` in your `ps5_autoloader` directory and add it to `autoload.txt`.
+> **Note:** Payload Manager's built-in autoload and this project's optional `autoload.txt` are separate configuration mechanisms. The `?auto=pldmgr` launcher flow still hands off to Payload Manager after the jailbreak succeeds.
 
 ## Additional Info
 
@@ -84,7 +85,7 @@ The latest installer payload will re-create the homescreen app and refresh the c
 <Details>
 <Summary><i>How to use a custom ELF Loader?</i></Summary>
 
-The autoloader uses a custom version of **elfldr** that only accepts connections from the PS5 itself (localhost). This improves security by preventing unauthorized devices on your network from sending payloads to your console.
+The autoloader bundles the byte-verified v0.1 **elfldr** binary. Its handoff endpoint is addressed on loopback (`127.0.0.1`) and accepts the browser's v0.1-compatible HTTP POST; the build does not substitute the upstream raw-ELF-only TCP loader.
 
 If you want to use a "normal" ELF Loader that allows sending payloads from any device, you can simply load it through **Payload Manager**.
 
@@ -112,8 +113,10 @@ If you want to create or test your own WebKit payloads, check out [ps5-webkit-re
 
 Build the release artifact with `./build_release.sh` (Docker required). [ElNino](https://github.com/BreadJS/elnino)
 is vendored under `third_party/elnino` and mirrored into AppCache as-is; this
-project does not maintain its own kernel exploit.
-Run `make test` for the local checks and `make dev` for a local preview.
+project does not maintain its own kernel exploit. The v0.1-compatible `elfldr`
+and Payload Manager assets are pinned and verified byte-for-byte by
+`tools/verify_installer_payloads.py`, including extraction from the completed
+installer ELF. Run `make test` for local checks and `make dev` for a preview.
 
 `assets/icon0.png` and `assets/icon.ico` are committed, not generated at build
 time (the Docker SDK image has no Pillow). After changing
